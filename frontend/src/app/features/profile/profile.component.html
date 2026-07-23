@@ -1,0 +1,42 @@
+@if (loading) {
+  <div class="center"><mat-spinner /></div>
+} @else {
+  <mat-card class="form-card">
+    <mat-card-header>
+      <mat-card-title>Meu Perfil</mat-card-title>
+      @if (user) {
+        <mat-card-subtitle>{{ user.email }}</mat-card-subtitle>
+      }
+    </mat-card-header>
+
+    <mat-card-content>
+      <form [formGroup]="form" (ngSubmit)="submit()">
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Nome</mat-label>
+          <input matInput formControlName="name" />
+          @if (form.controls.name.hasError('required')) {
+            <mat-error>Nome obrigatório</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Telefone</mat-label>
+          <input matInput formControlName="phone" placeholder="+55 11 99999-9999" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Bio</mat-label>
+          <textarea matInput formControlName="bio" rows="3" maxlength="300"></textarea>
+          <mat-hint align="end">{{ form.controls.bio.value?.length ?? 0 }}/300</mat-hint>
+        </mat-form-field>
+
+        <div class="actions">
+          <button mat-stroked-button type="button" routerLink="/dashboard">Voltar</button>
+          <button mat-flat-button color="primary" type="submit" [disabled]="saving">
+            @if (saving) { <mat-spinner diameter="20" /> } @else { Salvar }
+          </button>
+        </div>
+      </form>
+    </mat-card-content>
+  </mat-card>
+}

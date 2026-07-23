@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+src/environment/.env*
+*.log
+.git/
+.prettierrc
+eslint.config.mjs
+test/
+README.md

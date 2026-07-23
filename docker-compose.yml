@@ -1,0 +1,144 @@
+# personal4u - Stack Completa
+#
+# Uso:
+#   docker compose up --build
+#   docker compose up -d
+#   docker compose down -v
+#   docker compose logs -f api-gateway
+
+services:
+
+  # Banco auth-service
+  postgres-auth:
+    image: postgres:17
+    container_name: personal4u-postgres-auth
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-auth-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d auth_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Banco user-service
+  postgres-user:
+    image: postgres:17
+    container_name: personal4u-postgres-user
+    environment:
+      POSTGRES_DB: user_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres-user-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d user_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # RabbitMQ - Management UI em http://localhost:15672 (admin/admin)
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: personal4u-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: admin
+      RABBITMQ_DEFAULT_PASS: admin
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  # auth-service
+  auth-service:
+    build:
+      context: ./auth-service
+      dockerfile: Dockerfile
+    container_name: personal4u-auth-service
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-auth:5432/auth_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DOCKER_COMPOSE_ENABLED: "false"
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: admin
+      SPRING_RABBITMQ_PASSWORD: admin
+      JWT_SECRET: dev-secret-change-in-production-min-32-chars!!
+    depends_on:
+      postgres-auth:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  # user-service
+  user-service:
+    build:
+      context: ./user-service
+      dockerfile: Dockerfile
+    container_name: personal4u-user-service
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-user:5432/user_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DOCKER_COMPOSE_ENABLED: "false"
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: admin
+      SPRING_RABBITMQ_PASSWORD: admin
+      JWT_SECRET: dev-secret-change-in-production-min-32-chars!!
+    depends_on:
+      postgres-user:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  # api-gateway
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    container_name: personal4u-api-gateway
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      API_PREFIX: api
+      JWT_SECRET: dev-secret-change-in-production-min-32-chars!!
+      AUTH_SERVICE_URL: http://auth-service:8080
+      USER_SERVICE_URL: http://user-service:8081
+      ORDER_SERVICE_URL: http://order-service:8082
+      CORS_ORIGINS: http://localhost:4200,http://localhost:3000
+      CORS_CREDENTIALS: "true"
+      THROTTLER_TTL: 60
+      THROTTLER_LIMIT: 30
+      HTTPCLIENT_TIMEOUT: 10000
+      HTTPCLIENT_MAX_REDIRECTS: 3
+      LOGGER_LEVEL: info
+      LOGGER_PRETTY: "false"
+      SWAGGER_ENABLED: "true"
+      SWAGGER_PATH: api/docs
+    depends_on:
+      - auth-service
+      - user-service
+
+volumes:
+  postgres-auth-data:
+  postgres-user-data:
+  rabbitmq-data:
